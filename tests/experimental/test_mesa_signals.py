@@ -8,6 +8,7 @@ import gc
 import pickle
 import weakref
 from functools import partial
+from types import MethodType
 from typing import ClassVar
 from unittest.mock import Mock, patch
 
@@ -2832,6 +2833,31 @@ def test_handler_of_an_unhashable_object_can_be_observed_and_unobserved():
     emitter.value = 2
 
     assert listener.calls == [(listener, 1)]
+
+
+def test_observe_does_not_keep_bound_method_function_alive():
+    """A weak subscription releases a dynamically bound handler function."""
+    emitter = CopyEmitter()
+    listener = _Listener()
+    listener_ref = weakref.ref(listener)
+    calls = []
+
+    def handler(self, message):
+        calls.append(message.additional_kwargs["new"])
+
+    handler_ref = weakref.ref(handler)
+    method = MethodType(handler, listener)
+    emitter.observe("value", ObservableSignals.CHANGED, method)
+    emitter.value = 1
+
+    del method, handler
+    gc.collect()
+
+    assert listener_ref() is listener
+    assert handler_ref() is None
+
+    emitter.value = 2
+    assert calls == [1]
 
 
 def test_observe_replaces_a_dead_handler_under_the_same_key():

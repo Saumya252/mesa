@@ -452,7 +452,7 @@ def _handler_key(handler: Callable) -> Hashable:
     observe then replaces the dead entry under that key.
     """
     if isinstance(handler, MethodType):
-        return id(handler.__self__), handler.__func__
+        return id(handler.__self__), id(handler.__func__)
     return id(handler)
 
 
